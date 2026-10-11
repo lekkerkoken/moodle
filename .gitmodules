@@ -1,0 +1,15 @@
+[submodule "public/filter/filtercodes"]
+	path = public/filter/filtercodes
+	url = https://github.com/michael-milette/moodle-filter_filtercodes
+[submodule "public/mod/choicegroup"]
+	path = public/mod/choicegroup
+	url = https://github.com/ndunand/moodle-mod_choicegroup
+[submodule "public/question/behaviour/regexpadaptivewithhelp"]
+	path = public/question/behaviour/regexpadaptivewithhelp
+	url = https://github.com/rezeau/moodle-qbehaviour_regexpadaptivewithhelp
+[submodule "public/question/behaviour/regexpadaptivewithhelpnopenalty"]
+	path = public/question/behaviour/regexpadaptivewithhelpnopenalty
+	url = https://github.com/rezeau/moodle-qbehaviour_regexpadaptivewithhelpnopenalty
+[submodule "public/question/type/regexp"]
+	path = public/question/type/regexp
+	url = https://github.com/rezeau/moodle-qtype_regexp
