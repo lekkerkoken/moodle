@@ -216,6 +216,83 @@ final class repeated_restore_test extends advanced_testcase {
     }
 
     /**
+     * Test that question data cache uses the final context after restoring a quiz
+     * containing question custom fields.
+     */
+    public function test_restore_quiz_with_question_custom_fields_uses_final_context(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [, $course2, $quiz, $teacher, $originalquestionids] = $this->create_courses_and_quiz();
+
+        // Create a question custom field and add a value to each question.
+        $fieldgenerator = $this->getDataGenerator()->get_plugin_generator('core_customfield');
+        $categorydata = (object) [
+            'component' => 'qbank_customfields',
+            'area' => 'question',
+            'name' => 'Test question fields',
+        ];
+        $customfieldcat = $fieldgenerator->create_category($categorydata);
+        $field = $fieldgenerator->create_field([
+            'categoryid' => $customfieldcat->get('id'),
+            'type' => 'text',
+            'shortname' => 'testfield',
+        ]);
+        $fieldvalue = 'Test custom field value';
+        foreach ($originalquestionids as $questionid) {
+            $fieldgenerator->add_instance_data($field, $questionid, $fieldvalue);
+        }
+
+        // Back up the quiz.
+        $bc = new backup_controller(
+            backup::TYPE_1ACTIVITY,
+            $quiz->cmid,
+            backup::FORMAT_MOODLE,
+            backup::INTERACTIVE_NO,
+            backup::MODE_IMPORT,
+            $teacher->id,
+        );
+        $backupid = $bc->get_backupid();
+        $bc->execute_plan();
+        $bc->destroy();
+
+        // Restore the quiz into the second course.
+        $rc = new restore_controller(
+            $backupid,
+            $course2->id,
+            backup::INTERACTIVE_NO,
+            backup::MODE_IMPORT,
+            $teacher->id,
+            backup::TARGET_CURRENT_ADDING,
+        );
+        $rc->execute_precheck();
+        $rc->execute_plan();
+        $rc->destroy();
+
+        // Get the restored quiz and its questions.
+        $modules = get_fast_modinfo($course2->id)->get_instances_of('quiz');
+        $module = reset($modules);
+        $restoredquestions = \mod_quiz\question\bank\qbank_helper::get_question_structure(
+            $module->instance,
+            $module->context,
+        );
+        $this->assertCount(count($originalquestionids), $restoredquestions);
+
+        // Check that the custom field was restored and the question data cache
+        // contains the final module context, not the temporary restore context.
+        $handler = \qbank_customfields\customfield\question_handler::create();
+        foreach ($restoredquestions as $slot) {
+            $questiondata = \question_bank::load_question_data($slot->questionid);
+            $this->assertEquals(
+                $module->context->id,
+                $questiondata->contextid,
+                "Question {$slot->questionid} has an incorrect cached context.",
+            );
+            $fielddata = $handler->get_field_data($field, $slot->questionid);
+            $this->assertEquals($fieldvalue, $fielddata->get_value());
+        }
+    }
+
+    /**
      * Restore a quiz using shared questions twice into the same target course,
      * and verify the quiz uses the original questions each time.
      */
