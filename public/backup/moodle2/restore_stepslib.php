@@ -5821,6 +5821,25 @@ class restore_move_module_questions_categories extends restore_execution_step {
                 $params += $categoryidparams;
                 $DB->execute($sqlupdate, $params);
 
+                // Invalidate cached question data for questions in the moved categories.
+                $sql = "SELECT DISTINCT q.id
+                          FROM {backup_ids_temp} bi
+                          JOIN {question} q ON q.id = bi.newitemid
+                          JOIN {question_versions} qv ON qv.questionid = q.id
+                          JOIN {question_bank_entries} qbe ON qbe.id = qv.questionbankentryid
+                         WHERE bi.backupid = :backupid
+                           AND bi.itemname = 'question_created'
+                           AND qbe.questioncategoryid {$categorysql}";
+
+                $questionparams = [
+                    'backupid' => $this->get_restoreid(),
+                ] + $categoryidparams;
+
+                $questionids = $DB->get_fieldset_sql($sql, $questionparams);
+
+                foreach ($questionids as $questionid) {
+                    question_bank::notify_question_edited($questionid);
+                }
                 // As explained in {@see restore_quiz_activity_structure_step::process_quiz_question_legacy_instance()}
                 // question_set_references relating to random questions restored from old backups,
                 // which pick from context_module question_categores, will have been restored with the wrong questioncontextid.
